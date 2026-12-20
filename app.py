@@ -20,6 +20,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote
 
 import make_shorts
+import settings
 
 HOST, PORT = "127.0.0.1", 8765
 BASE = os.path.dirname(os.path.abspath(__file__))
@@ -86,6 +87,22 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         pass
 
+    def allowed(self):
+        """다른 웹사이트가 이 서버를 몰래 호출하지 못하게 막음."""
+        ok_hosts = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
+        if self.headers.get("Host") not in ok_hosts:
+            self.send_error(403)
+            return False
+        origin = self.headers.get("Origin")
+        if self.command == "POST":
+            if origin and origin.replace("http://", "") not in ok_hosts:
+                self.send_error(403)
+                return False
+            if not (self.headers.get("Content-Type") or "").startswith("application/json"):
+                self.send_error(415)
+                return False
+        return True
+
     def send_json(self, obj, code=200):
         body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
@@ -138,9 +155,13 @@ class Handler(BaseHTTPRequestHandler):
         return path if os.path.isfile(path) else None
 
     def do_GET(self):
+        if not self.allowed():
+            return
         p = self.path.split("?")[0]
         if p in ("/", "/index.html"):
             self.send_file(os.path.join(BASE, "dashboard.html"), "text/html; charset=utf-8")
+        elif p == "/api/settings":
+            self.send_json({"fields": settings.public_view()})
         elif p == "/api/voices":
             self.send_json({"voices": make_shorts.korean_voices()})
         elif p == "/api/status":
@@ -166,6 +187,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(404)
 
     def do_POST(self):
+        if not self.allowed():
+            return
         p = self.path
         if p == "/api/build":
             data = self.read_json()
@@ -197,6 +220,13 @@ class Handler(BaseHTTPRequestHandler):
             path = self.video_path(data.get("name", "")) if data.get("name") else None
             subprocess.run(["open", "-R", path] if path else ["open", OUT_DIR])
             self.send_json({"ok": True})
+        elif p == "/api/settings":
+            data = self.read_json()
+            settings.update(values=data.get("values"), clear=data.get("clear"))
+            self.send_json({"ok": True, "fields": settings.public_view()})
+        elif p == "/api/settings/test":
+            ok, msg = settings.test(self.read_json().get("name", ""))
+            self.send_json({"ok": ok, "message": msg})
         elif p == "/api/delete":
             data = self.read_json()
             path = self.video_path(data.get("name", ""))
