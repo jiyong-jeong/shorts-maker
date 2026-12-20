@@ -1,0 +1,12 @@
+# 만든 영상
+결과물/
+*.mp4
+
+# 비밀 정보
+.env
+config.local.json
+
+# Python, macOS
+__pycache__/
+*.pyc
+.DS_Store

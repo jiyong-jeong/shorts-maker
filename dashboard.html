@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>쇼츠 만들기</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: #f4f4f5; color: #1f1f22;
+    font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    font-size: 15px;
+  }
+  header {
+    background: #fff; border-bottom: 1px solid #e4e4e7;
+    padding: 14px 28px; display: flex; align-items: center; justify-content: space-between;
+  }
+  header h1 { margin: 0; font-size: 19px; }
+  header .hint { color: #71717a; font-size: 13px; }
+  main {
+    display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 24px;
+    max-width: 1280px; margin: 0 auto; padding: 24px 28px 60px;
+  }
+  .panel { background: #fff; border: 1px solid #e4e4e7; border-radius: 10px; padding: 20px; margin-bottom: 20px; }
+  .panel h2 { margin: 0 0 14px; font-size: 16px; }
+  .step { display: inline-block; width: 22px; height: 22px; border-radius: 50%; background: #27272a; color: #fff;
+          font-size: 12px; text-align: center; line-height: 22px; margin-right: 6px; }
+  label.field { display: block; font-size: 13px; color: #52525b; margin: 12px 0 6px; }
+  input[type=text], select, textarea {
+    width: 100%; padding: 9px 11px; border: 1px solid #d4d4d8; border-radius: 7px;
+    font: inherit; background: #fff;
+  }
+  textarea { resize: vertical; min-height: 74px; line-height: 1.5; }
+  input[type=text]:focus, select:focus, textarea:focus { outline: 2px solid #a1a1aa; border-color: #a1a1aa; }
+  .row { display: flex; gap: 10px; align-items: center; }
+  .row > * { flex: 1; }
+  .row > .auto { flex: 0 0 auto; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
+  button {
+    font: inherit; border: 1px solid #d4d4d8; background: #fff; border-radius: 7px;
+    padding: 8px 13px; cursor: pointer; color: #27272a;
+  }
+  button:hover { background: #f4f4f5; }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: #18181b; color: #fff; border-color: #18181b; font-weight: 600; }
+  button.primary:hover { background: #3f3f46; }
+  button.big { width: 100%; padding: 14px; font-size: 16px; }
+  button.icon { padding: 5px 9px; font-size: 13px; }
+  .check { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 14px; }
+  input[type=range] { width: 100%; }
+  .small { font-size: 12px; color: #71717a; }
+
+  .drop {
+    border: 2px dashed #c4c4cc; border-radius: 10px; padding: 26px; text-align: center;
+    color: #52525b; cursor: pointer; background: #fafafa;
+  }
+  .drop.over { border-color: #52525b; background: #f0f0f2; }
+  .drop strong { display: block; font-size: 16px; margin-bottom: 4px; color: #27272a; }
+
+  .scene {
+    display: grid; grid-template-columns: 34px 96px 1fr auto; gap: 14px; align-items: start;
+    padding: 14px 0; border-top: 1px solid #eee;
+  }
+  .scene:first-child { border-top: 0; }
+  .scene.selected .thumb { outline: 3px solid #27272a; }
+  .scene .num { font-weight: 700; color: #a1a1aa; padding-top: 6px; text-align: center; }
+  .scene .thumb {
+    width: 96px; height: 128px; border-radius: 6px; background: #e4e4e7 center/cover no-repeat;
+    cursor: pointer; display: flex; align-items: center; justify-content: center; color: #71717a; font-size: 12px;
+  }
+  .scene .tools { display: flex; flex-direction: column; gap: 6px; }
+  .scene .meta { margin-top: 4px; display: flex; justify-content: space-between; }
+  .empty { color: #a1a1aa; text-align: center; padding: 18px 0 4px; font-size: 14px; }
+
+  .phone {
+    width: 270px; height: 480px; margin: 0 auto 6px; border-radius: 22px; overflow: hidden;
+    position: relative; background: #111; border: 6px solid #222;
+  }
+  .phone .bg { position: absolute; inset: -20px; background: center/cover no-repeat; filter: blur(14px) brightness(.8); }
+  .phone .fg { position: absolute; inset: 0; background: center/contain no-repeat; }
+  .phone .ttl, .phone .cap {
+    position: absolute; left: 14px; right: 14px; text-align: center; color: #fff; font-weight: 700;
+    text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 3px #000;
+  }
+  .phone .ttl { top: 56px; font-size: 18px; }
+  .phone .cap { bottom: 104px; font-size: 16px; line-height: 1.35; }
+  .phone .none { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #71717a; font-size: 13px; }
+
+  .total { display: flex; justify-content: space-between; margin: 14px 0; font-size: 14px; }
+  .total .warn { color: #b91c1c; }
+  .bar { height: 10px; background: #e4e4e7; border-radius: 5px; overflow: hidden; margin: 12px 0 6px; }
+  .bar > div { height: 100%; width: 0; background: #27272a; transition: width .4s; }
+  .status { font-size: 14px; color: #3f3f46; min-height: 20px; }
+  .error { color: #b91c1c; white-space: pre-wrap; font-size: 12px; margin-top: 8px; max-height: 160px; overflow: auto; }
+  video { width: 100%; border-radius: 10px; background: #000; margin-top: 12px; max-height: 520px; }
+  .result-actions { display: flex; gap: 8px; margin-top: 10px; }
+  .result-actions > * { flex: 1; text-align: center; text-decoration: none; }
+  .vlist { list-style: none; margin: 0; padding: 0; }
+  .vlist li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 0; border-top: 1px solid #eee; font-size: 13px; }
+  .vlist li:first-child { border-top: 0; }
+  .vlist .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+  .vlist .nm:hover { text-decoration: underline; }
+  .side { position: sticky; top: 20px; align-self: start; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } .side { position: static; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>쇼츠 만들기</h1>
+  <span class="hint">사진을 넣고 설명을 적은 뒤 '영상 만들기'를 누르면 됩니다</span>
+</header>
+
+<main>
+  <div>
+    <section class="panel">
+      <h2><span class="step">1</span>기본 설정</h2>
+      <label class="field" for="title">영상 제목 (화면 위쪽에 계속 표시, 비워 두면 표시 안 함)</label>
+      <input type="text" id="title" placeholder="예: 제주도 3박 4일 여행" maxlength="40">
+
+      <div class="grid2">
+        <div>
+          <label class="field" for="voice">목소리</label>
+          <div class="row">
+            <select id="voice"></select>
+            <button class="auto" id="previewVoice" type="button">미리 듣기</button>
+          </div>
+        </div>
+        <div>
+          <label class="field" for="rate">읽는 속도 <span id="rateLabel" class="small"></span></label>
+          <input type="range" id="rate" min="140" max="260" step="10" value="190">
+        </div>
+      </div>
+      <label class="check"><input type="checkbox" id="noTts"> 목소리 없이 자막만 넣기</label>
+
+      <div class="grid2">
+        <div>
+          <label class="field">배경음악 (선택)</label>
+          <div class="row">
+            <button class="auto" type="button" id="bgmBtn">음악 파일 선택</button>
+            <span id="bgmName" class="small">없음</span>
+            <button class="auto icon" type="button" id="bgmClear" hidden>빼기</button>
+          </div>
+          <input type="file" id="bgmFile" accept="audio/*" hidden>
+        </div>
+        <div>
+          <label class="field" for="bgmVol">배경음악 크기 <span id="volLabel" class="small"></span></label>
+          <input type="range" id="bgmVol" min="0.03" max="0.4" step="0.01" value="0.12">
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2><span class="step">2</span>장면 (사진과 설명)</h2>
+      <div class="drop" id="drop">
+        <strong>여기에 사진을 끌어다 놓으세요</strong>
+        또는 클릭해서 선택 (여러 장 한 번에 가능, 넣은 순서대로 장면이 됨)
+      </div>
+      <input type="file" id="imgFile" accept="image/*,.heic,.heif" multiple hidden>
+      <div id="scenes" style="margin-top:8px"></div>
+    </section>
+  </div>
+
+  <aside class="side">
+    <section class="panel">
+      <h2><span class="step">3</span>미리보기 및 만들기</h2>
+      <div class="phone" id="phone">
+        <div class="none" id="phoneNone">사진을 넣으면 여기에 보입니다</div>
+        <div class="bg" id="pBg"></div><div class="fg" id="pFg"></div>
+        <div class="ttl" id="pTitle"></div><div class="cap" id="pCap"></div>
+      </div>
+      <div class="small" style="text-align:center">장면을 클릭하면 해당 화면을 보여 줍니다 (대략적인 모습)</div>
+
+      <div class="total">
+        <span>장면 <b id="sceneCount">0</b>개</span>
+        <span>예상 길이 <b id="estLen">0</b>초 <span id="lenWarn" class="warn"></span></span>
+      </div>
+      <button class="primary big" id="buildBtn" type="button" disabled>영상 만들기</button>
+      <div id="progressBox" hidden>
+        <div class="bar"><div id="barFill"></div></div>
+        <div class="status" id="statusText"></div>
+        <div class="error" id="errorText"></div>
+      </div>
+      <div id="resultBox" hidden>
+        <video id="resultVideo" controls playsinline></video>
+        <div class="result-actions">
+          <a id="downloadLink" download><button type="button" style="width:100%">내려받기</button></a>
+          <button type="button" id="revealBtn">Finder에서 보기</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>만든 영상</h2>
+      <ul class="vlist" id="vlist"></ul>
+      <button type="button" id="openFolder" style="width:100%;margin-top:10px">결과물 폴더 열기</button>
+    </section>
+  </aside>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+let scenes = [];   // {id, name, data, thumb, text}
+let selected = null;
+let bgm = null;    // {name, data}
+let nextId = 1;
+let currentResult = null;
+let building = false;
+
+// ---------- 기본 설정 ----------
+fetch('/api/voices').then(r => r.json()).then(d => {
+  $('voice').innerHTML = d.voices.map(v => `<option>${v}</option>`).join('');
+  if (d.voices.includes('Yuna')) $('voice').value = 'Yuna';
+});
+const rateText = () => {
+  const v = +$('rate').value;
+  $('rateLabel').textContent = v < 175 ? '(느리게)' : v > 215 ? '(빠르게)' : '(보통)';
+  updateTotals();
+};
+$('rate').oninput = rateText; rateText();
+const volText = () => $('volLabel').textContent = `(${Math.round($('bgmVol').value * 100)}%)`;
+$('bgmVol').oninput = volText; volText();
+$('title').oninput = renderPreview;
+$('noTts').onchange = updateTotals;
+
+$('previewVoice').onclick = async () => {
+  const btn = $('previewVoice');
+  btn.disabled = true; btn.textContent = '재생 중';
+  try {
+    const sample = (scenes.find(s => s.text.trim()) || {}).text || '안녕하세요. 이 목소리로 설명을 읽어 드립니다.';
+    const r = await fetch('/api/preview-voice', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({voice: $('voice').value, rate: $('rate').value, text: sample.slice(0, 80)})
+    });
+    const audio = new Audio(URL.createObjectURL(await r.blob()));
+    audio.onended = () => { btn.disabled = false; btn.textContent = '미리 듣기'; };
+    await audio.play();
+  } catch (e) { btn.disabled = false; btn.textContent = '미리 듣기'; alert('미리 듣기에 실패했습니다.'); }
+};
+
+$('bgmBtn').onclick = () => $('bgmFile').click();
+$('bgmFile').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  const rd = new FileReader();
+  rd.onload = () => { bgm = {name: f.name, data: rd.result}; $('bgmName').textContent = f.name; $('bgmClear').hidden = false; };
+  rd.readAsDataURL(f);
+  e.target.value = '';
+};
+$('bgmClear').onclick = () => { bgm = null; $('bgmName').textContent = '없음'; $('bgmClear').hidden = true; };
+
+// ---------- 사진 넣기 ----------
+const drop = $('drop');
+drop.onclick = () => $('imgFile').click();
+$('imgFile').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
+['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => addFiles(e.dataTransfer.files));
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('drop', e => e.preventDefault());
+
+function readFile(f) {
+  return new Promise(res => { const rd = new FileReader(); rd.onload = () => res(rd.result); rd.readAsDataURL(f); });
+}
+// 큰 사진은 브라우저에서 줄여서 보냄 (긴 변 2160px). 읽지 못하는 형식(HEIC 등)은 원본 그대로 보냄.
+function shrink(dataUrl) {
+  return new Promise(res => {
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 2160 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      res({data: c.toDataURL('image/jpeg', 0.9), thumb: true});
+    };
+    img.onerror = () => res({data: dataUrl, thumb: false});
+    img.src = dataUrl;
+  });
+}
+async function addFiles(files) {
+  const list = [...files].filter(f => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name));
+  if (!list.length) return;
+  for (const f of list) {
+    const raw = await readFile(f);
+    const s = await shrink(raw);
+    const isRaw = !s.thumb;
+    scenes.push({id: nextId++, name: isRaw ? f.name : f.name.replace(/\.\w+$/, '') + '.jpg',
+                 data: s.data, thumb: isRaw ? null : s.data, text: ''});
+  }
+  if (!selected) selected = scenes[0].id;
+  renderScenes();
+}
+
+// ---------- 장면 목록 ----------
+function estSeconds(s) {
+  const t = s.text.trim();
+  if (!t) return 2.5;
+  const cps = $('noTts').checked ? 7 : 7 * (+$('rate').value / 190);
+  const n = (t.match(/[.!?…]/g) || []).length || 1;
+  return Math.max(2.5, t.replace(/\s/g, '').length / cps + 0.3 * n + 0.6);
+}
+function updateTotals() {
+  const total = scenes.reduce((a, s) => a + estSeconds(s), 0);
+  $('sceneCount').textContent = scenes.length;
+  $('estLen').textContent = Math.round(total);
+  $('lenWarn').textContent = total > 60 ? '(60초 초과)' : '';
+  $('buildBtn').disabled = !scenes.length || building;
+  document.querySelectorAll('.scene').forEach((el, i) => {
+    const m = el.querySelector('.secs'); if (m && scenes[i]) m.textContent = `약 ${Math.round(estSeconds(scenes[i]))}초`;
+  });
+}
+function esc(s) { return s.replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c])); }
+
+function renderScenes() {
+  const box = $('scenes');
+  if (!scenes.length) {
+    box.innerHTML = '<div class="empty">아직 넣은 사진이 없습니다</div>';
+  } else {
+    box.innerHTML = scenes.map((s, i) => `
+      <div class="scene ${s.id === selected ? 'selected' : ''}" data-id="${s.id}">
+        <div class="num">${i + 1}</div>
+        <div class="thumb" data-act="select" style="${s.thumb ? `background-image:url(${s.thumb})` : ''}">${s.thumb ? '' : esc(s.name.split('.').pop().toUpperCase())}</div>
+        <div>
+          <textarea data-act="text" placeholder="이 장면에서 읽어 줄 설명을 적으세요. 문장이 끝날 때마다 자막이 바뀝니다.">${esc(s.text)}</textarea>
+          <div class="meta"><span class="small">${esc(s.name)}</span><span class="small secs"></span></div>
+        </div>
+        <div class="tools">
+          <button class="icon" data-act="up" ${i === 0 ? 'disabled' : ''} title="앞으로">▲</button>
+          <button class="icon" data-act="down" ${i === scenes.length - 1 ? 'disabled' : ''} title="뒤로">▼</button>
+          <button class="icon" data-act="del" title="삭제">삭제</button>
+        </div>
+      </div>`).join('');
+  }
+  updateTotals();
+  renderPreview();
+}
+$('scenes').addEventListener('click', e => {
+  const act = e.target.dataset.act; const el = e.target.closest('.scene');
+  if (!act || !el) return;
+  const id = +el.dataset.id; const i = scenes.findIndex(s => s.id === id);
+  if (act === 'select') selected = id;
+  else if (act === 'up' && i > 0) [scenes[i - 1], scenes[i]] = [scenes[i], scenes[i - 1]];
+  else if (act === 'down' && i < scenes.length - 1) [scenes[i + 1], scenes[i]] = [scenes[i], scenes[i + 1]];
+  else if (act === 'del') {
+    if (scenes[i].text.trim() && !confirm(`${i + 1}번 장면을 삭제할까요?`)) return;
+    scenes.splice(i, 1);
+    if (selected === id) selected = scenes.length ? scenes[Math.min(i, scenes.length - 1)].id : null;
+  } else return;
+  renderScenes();
+});
+$('scenes').addEventListener('input', e => {
+  if (e.target.dataset.act !== 'text') return;
+  const id = +e.target.closest('.scene').dataset.id;
+  scenes.find(s => s.id === id).text = e.target.value;
+  selected = id;
+  document.querySelectorAll('.scene').forEach(el => el.classList.toggle('selected', +el.dataset.id === id));
+  updateTotals(); renderPreview();
+});
+$('scenes').addEventListener('focusin', e => {
+  const el = e.target.closest('.scene'); if (!el || e.target.dataset.act !== 'text') return;
+  selected = +el.dataset.id;
+  document.querySelectorAll('.scene').forEach(x => x.classList.toggle('selected', x === el));
+  renderPreview();
+});
+
+function renderPreview() {
+  const s = scenes.find(x => x.id === selected);
+  $('phoneNone').style.display = s ? 'none' : 'flex';
+  const url = s && s.thumb ? `url(${s.thumb})` : 'none';
+  $('pBg').style.backgroundImage = url; $('pFg').style.backgroundImage = url;
+  if (s && !s.thumb) { $('phoneNone').style.display = 'flex'; $('phoneNone').textContent = '이 형식은 미리보기가 안 되지만 영상에는 들어갑니다'; }
+  else $('phoneNone').textContent = '사진을 넣으면 여기에 보입니다';
+  $('pTitle').textContent = $('title').value;
+  const first = s ? (s.text.trim().split(/(?<=[.!?…])\s+/)[0] || '') : '';
+  $('pCap').textContent = first;
+}
+
+// ---------- 영상 만들기 ----------
+$('buildBtn').onclick = async () => {
+  const blank = scenes.filter(s => !s.text.trim()).length;
+  if (blank && !confirm(`설명이 비어 있는 장면이 ${blank}개 있습니다. 그대로 만들까요? (빈 장면은 2.5초 동안 사진만 나옴)`)) return;
+  building = true; updateTotals();
+  $('progressBox').hidden = false; $('resultBox').hidden = true;
+  $('errorText').textContent = ''; $('barFill').style.width = '0';
+  $('statusText').textContent = '사진 보내는 중';
+  try {
+    const r = await fetch('/api/build', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        title: $('title').value, voice: $('voice').value, rate: $('rate').value,
+        noTts: $('noTts').checked, bgm, bgmVolume: $('bgmVol').value,
+        scenes: scenes.map(s => ({name: s.name, data: s.data, text: s.text}))
+      })
+    });
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.error || '시작하지 못했습니다');
+    poll();
+  } catch (e) {
+    building = false; updateTotals();
+    $('statusText').textContent = '오류가 발생했습니다'; $('errorText').textContent = e.message;
+  }
+};
+async function poll() {
+  const d = await (await fetch('/api/status')).json();
+  $('barFill').style.width = d.percent + '%';
+  $('statusText').textContent = d.running ? `${d.message} (${d.percent}%)` : d.message;
+  if (d.running) return setTimeout(poll, 700);
+  building = false; updateTotals();
+  if (d.error) { $('errorText').textContent = d.error; return; }
+  if (d.output) showResult(d.output);
+  loadVideos();
+}
+function showResult(name) {
+  currentResult = name;
+  const url = '/video/' + encodeURIComponent(name);
+  $('resultVideo').src = url + '?t=' + Date.now();
+  $('downloadLink').href = url; $('downloadLink').download = name;
+  $('resultBox').hidden = false;
+}
+$('revealBtn').onclick = () => fetch('/api/reveal', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({name: currentResult})});
+$('openFolder').onclick = () => fetch('/api/reveal', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'});
+
+async function loadVideos() {
+  const d = await (await fetch('/api/videos')).json();
+  $('vlist').innerHTML = d.videos.length ? d.videos.map(v => `
+    <li><span class="nm" data-name="${esc(v.name)}" title="${esc(v.name)}">${esc(v.name)}</span>
+        <span class="small" style="flex:0 0 auto">${v.time}</span>
+        <button class="icon" data-del="${esc(v.name)}" title="휴지통으로 이동">삭제</button></li>`).join('')
+    : '<li class="small">아직 만든 영상이 없습니다</li>';
+}
+$('vlist').addEventListener('click', async e => {
+  if (e.target.dataset.name) { showResult(e.target.dataset.name); $('progressBox').hidden = true; }
+  if (e.target.dataset.del) {
+    if (!confirm(`'${e.target.dataset.del}' 영상을 휴지통으로 옮길까요?`)) return;
+    await fetch('/api/delete', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({name: e.target.dataset.del})});
+    if (currentResult === e.target.dataset.del) $('resultBox').hidden = true;
+    loadVideos();
+  }
+});
+
+window.addEventListener('beforeunload', e => { if (scenes.length) { e.preventDefault(); e.returnValue = ''; } });
+renderScenes(); loadVideos();
+// 다른 창에서 만들고 있던 작업이 있으면 이어서 표시
+fetch('/api/status').then(r => r.json()).then(d => { if (d.running) { building = true; $('progressBox').hidden = false; poll(); } });
+</script>
+</body>
+</html>
