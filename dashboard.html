@@ -101,16 +101,35 @@
   .vlist .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
   .vlist .nm:hover { text-decoration: underline; }
   .side { position: sticky; top: 20px; align-self: start; }
+  nav.tabs { display: flex; gap: 4px; }
+  nav.tabs button { border: 0; background: none; padding: 8px 14px; color: #52525b; border-radius: 7px; }
+  nav.tabs button.on { background: #f4f4f5; color: #18181b; font-weight: 600; }
+  #viewSettings { display: block; max-width: 760px; }
+  #viewSettings[hidden], #viewMake[hidden] { display: none; }
+  .notice { background: #fafafa; border: 1px solid #e4e4e7; border-radius: 8px; padding: 12px 14px; font-size: 13px; color: #52525b; line-height: 1.6; margin-bottom: 20px; }
+  .field-block { padding: 14px 0; border-top: 1px solid #eee; }
+  .field-block:first-of-type { border-top: 0; padding-top: 0; }
+  .field-block .lbl { font-weight: 600; font-size: 14px; }
+  .field-block .state { font-size: 13px; margin: 4px 0 8px; color: #71717a; }
+  .field-block .state .ok { color: #15803d; font-weight: 600; }
+  .field-block .state .warn { color: #b91c1c; font-weight: 600; }
+  .field-block .msg { font-size: 13px; margin-top: 8px; }
+  .field-block .msg.ok { color: #15803d; }
+  .field-block .msg.err { color: #b91c1c; }
+  input[type=password] { width: 100%; padding: 9px 11px; border: 1px solid #d4d4d8; border-radius: 7px; font: inherit; }
   @media (max-width: 900px) { main { grid-template-columns: 1fr; } .side { position: static; } }
 </style>
 </head>
 <body>
 <header>
   <h1>쇼츠 만들기</h1>
-  <span class="hint">사진을 넣고 설명을 적은 뒤 '영상 만들기'를 누르면 됩니다</span>
+  <nav class="tabs">
+    <button type="button" id="tabMake" class="on">영상 만들기</button>
+    <button type="button" id="tabSettings">설정 <span id="setCount" class="small"></span></button>
+  </nav>
 </header>
 
-<main>
+<main id="viewMake">
   <div>
     <section class="panel">
       <h2><span class="step">1</span>기본 설정</h2>
@@ -195,6 +214,17 @@
       <button type="button" id="openFolder" style="width:100%;margin-top:10px">결과물 폴더 열기</button>
     </section>
   </aside>
+</main>
+
+<main id="viewSettings" hidden>
+  <div class="notice">
+    API 키와 토큰은 이 컴퓨터의 config.local.json 파일에만 저장되며, GitHub에 올라가지 않습니다.<br>
+    저장한 뒤에는 보안을 위해 끝 4자리만 표시됩니다. 값을 바꾸려면 새 값을 입력하고 저장하세요.
+  </div>
+  <section class="panel"><h2>Instagram</h2><div data-group="instagram"></div></section>
+  <section class="panel"><h2>Anthropic (Claude API)</h2><div data-group="anthropic"></div></section>
+  <section class="panel"><h2>Kling</h2><div data-group="kling"></div>
+    <div class="small" style="margin-top:6px">※ Kling 연결 확인은 영상 생성 연동 단계에서 추가 예정</div></section>
 </main>
 
 <script>
@@ -434,6 +464,76 @@ $('vlist').addEventListener('click', async e => {
     if (currentResult === e.target.dataset.del) $('resultBox').hidden = true;
     loadVideos();
   }
+});
+
+// ---------- 설정 ----------
+function showView(name) {
+  $('viewMake').hidden = name !== 'make'; $('viewSettings').hidden = name !== 'settings';
+  $('tabMake').classList.toggle('on', name === 'make'); $('tabSettings').classList.toggle('on', name === 'settings');
+  if (name === 'settings') loadSettings();
+}
+$('tabMake').onclick = () => showView('make');
+$('tabSettings').onclick = () => showView('settings');
+const postJSON = (url, body) => fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)}).then(r => r.json());
+
+function renderSettings(fields) {
+  document.querySelectorAll('[data-group]').forEach(g => g.innerHTML = '');
+  fields.forEach(f => {
+    let state = f.set ? `<span class="ok">설정됨</span> ${esc(f.hint)} (저장일 ${f.saved})` : '아직 입력하지 않음';
+    if (f.set && f.expires) {
+      state += f.days_left < 7
+        ? ` <span class="warn">만료 예정 ${f.expires} (${Math.max(f.days_left, 0)}일 남음), 토큰을 갱신하세요</span>`
+        : ` / 만료 예정 ${f.expires}`;
+    }
+    const el = document.createElement('div');
+    el.className = 'field-block'; el.dataset.name = f.name;
+    el.innerHTML = `
+      <div class="lbl">${esc(f.label)}</div>
+      <div class="small">${esc(f.help)}</div>
+      <div class="state">${state}</div>
+      <div class="row">
+        <input type="password" autocomplete="off" spellcheck="false" placeholder="${f.set ? '바꿀 때만 새 값 입력' : '여기에 붙여 넣기'}">
+        <button class="auto icon" data-act="show" type="button">보기</button>
+        <button class="auto primary" data-act="save" type="button">저장</button>
+        ${f.testable ? '<button class="auto" data-act="test" type="button">연결 확인</button>' : ''}
+        ${f.set ? '<button class="auto" data-act="clear" type="button">삭제</button>' : ''}
+      </div>
+      <div class="msg"></div>`;
+    document.querySelector(`[data-group="${f.group}"]`).appendChild(el);
+  });
+  const n = fields.filter(f => f.set).length;
+  $('setCount').textContent = `(${n}/${fields.length})`;
+}
+async function loadSettings() {
+  const d = await (await fetch('/api/settings')).json();
+  renderSettings(d.fields);
+}
+$('viewSettings').addEventListener('click', async e => {
+  const act = e.target.dataset.act; const box = e.target.closest('.field-block');
+  if (!act || !box) return;
+  const name = box.dataset.name, input = box.querySelector('input'), msg = box.querySelector('.msg');
+  const say = (text, ok) => { msg.textContent = text; msg.className = 'msg ' + (ok ? 'ok' : 'err'); };
+  if (act === 'show') {
+    input.type = input.type === 'password' ? 'text' : 'password';
+    e.target.textContent = input.type === 'password' ? '보기' : '숨기기';
+  } else if (act === 'save') {
+    if (!input.value.trim()) return say('저장할 값을 입력해 주세요.', false);
+    const d = await postJSON('/api/settings', {values: {[name]: input.value}});
+    renderSettings(d.fields);
+    const nb = document.querySelector(`.field-block[data-name="${name}"] .msg`);
+    nb.textContent = '저장했습니다.'; nb.className = 'msg ok';
+  } else if (act === 'clear') {
+    if (!confirm('저장된 값을 삭제할까요?')) return;
+    const d = await postJSON('/api/settings', {clear: [name]});
+    renderSettings(d.fields);
+  } else if (act === 'test') {
+    e.target.disabled = true; say('확인 중...', true);
+    const d = await postJSON('/api/settings/test', {name});
+    e.target.disabled = false; say(d.message, d.ok);
+  }
+});
+fetch('/api/settings').then(r => r.json()).then(d => {
+  const n = d.fields.filter(f => f.set).length; $('setCount').textContent = `(${n}/${d.fields.length})`;
 });
 
 window.addEventListener('beforeunload', e => { if (scenes.length) { e.preventDefault(); e.returnValue = ''; } });
